@@ -1,9 +1,9 @@
 # SportVision
 
 Analyse en temps réel de ta posture via la caméra pour valider la forme des pompes et des squats, sur téléphone comme sur PC.
+Tout tourne dans le navigateur : aucune vidéo n'est envoyée à un serveur.
 
 **Démo : https://sportvision-app.vercel.app**
-Tout tourne dans le navigateur : aucune vidéo n'est envoyée à un serveur.
 
 ## Fonctionnalités
 - Détection de pose (MediaPipe Pose Landmarker lite, GPU/WebGL) et squelette en overlay sur la vidéo
