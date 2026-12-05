@@ -3,11 +3,92 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#111111" />
+    <meta name="theme-color" content="#0e0f11" />
+    <meta name="color-scheme" content="dark" />
     <title>SportVision</title>
   </head>
-  <body style="margin:0;background:#111;color:#eee;font-family:system-ui,sans-serif">
-    <div id="app"></div>
+  <body>
+    <main id="home" class="screen">
+      <div class="home-inner">
+        <header>
+          <h1>Sport<span class="accent">Vision</span></h1>
+          <p class="muted">Votre coach de posture, en temps réel.</p>
+        </header>
+
+        <fieldset class="choices">
+          <legend>Choisissez un exercice</legend>
+          <label class="choice">
+            <input type="radio" name="exercise" value="pushup" checked />
+            <span class="choice-card"><b>Pompes</b><small>Filmez de profil</small></span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="exercise" value="squat" />
+            <span class="choice-card"><b>Squats</b><small>Filmez de profil</small></span>
+          </label>
+        </fieldset>
+
+        <p class="tip"><b>Placement :</b> posez le téléphone à distance, filmez de <b>profil</b>, <b>corps entier</b> visible de la tête aux pieds, sur un fond dégagé et bien éclairé.</p>
+
+        <label class="toggle"><input type="checkbox" id="voice" checked /> Guidage vocal et vibrations</label>
+
+        <button id="start" class="btn primary" type="button">Démarrer</button>
+        <p class="privacy">Aucune vidéo n'est envoyée : l'analyse se fait entièrement sur votre appareil.</p>
+
+        <section id="history-box" hidden>
+          <h2>Dernières séances</h2>
+          <ul id="history" class="history"></ul>
+        </section>
+      </div>
+    </main>
+
+    <main id="session" class="screen" hidden>
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+
+      <div class="hud top">
+        <button id="end" class="btn ghost" type="button">Terminer</button>
+        <span id="fps" class="fps" aria-hidden="true"></span>
+        <button id="switch" class="btn ghost icon" type="button" aria-label="Changer de caméra">&#8635;</button>
+      </div>
+
+      <div class="hud bottom">
+        <div id="frame-guide" class="guide" role="status" hidden></div>
+        <div id="messages" class="messages" role="status" aria-live="polite"></div>
+        <div class="stats">
+          <div class="stat"><span id="reps" class="reps" aria-label="Répétitions">0</span><span class="label">reps</span></div>
+          <div class="stat"><span id="score" class="score">--</span><span class="label">forme</span></div>
+        </div>
+      </div>
+
+      <div id="overlay-msg" class="overlay-msg" role="status" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="overlay-text"></p>
+      </div>
+      <div id="countdown" class="countdown" aria-live="assertive" hidden></div>
+
+      <div id="error" class="overlay-msg error" role="alert" hidden>
+        <h2 id="error-title"></h2>
+        <p id="error-text"></p>
+        <p id="error-hint" class="muted"></p>
+        <button id="retry" class="btn primary" type="button">Réessayer</button>
+        <button id="error-back" class="btn ghost" type="button">Retour</button>
+      </div>
+    </main>
+
+    <main id="summary" class="screen" hidden>
+      <div class="home-inner">
+        <h1>Bilan</h1>
+        <p id="sum-exo" class="muted"></p>
+        <div class="sum-grid">
+          <div><span id="sum-reps" class="big"></span><span class="label">reps</span></div>
+          <div><span id="sum-score" class="big"></span><span class="label">forme moyenne</span></div>
+          <div><span id="sum-time" class="big"></span><span class="label">durée</span></div>
+        </div>
+        <p id="sum-note" class="muted"></p>
+        <button id="again" class="btn primary" type="button">Nouvelle série</button>
+        <button id="sum-home" class="btn ghost" type="button">Accueil</button>
+      </div>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

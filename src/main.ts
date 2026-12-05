@@ -1,1 +1,4 @@
-document.querySelector<HTMLDivElement>('#app')!.textContent = 'SportVision'
+import './ui/styles.css'
+import { initApp } from './ui/app'
+
+initApp()
