@@ -11,13 +11,13 @@
     <main id="home" class="screen">
       <div class="home-inner">
         <header class="brand">
-          <p class="kicker">Coach posture · 100 % sur ton téléphone</p>
+          <p class="kicker">Analyse de posture en direct</p>
           <h1 class="wordmark" aria-label="SportVision"><span>SPORT</span><span class="accent">VISION</span></h1>
-          <p class="punch">Ta caméra compte. Elle juge aussi.</p>
+          <p class="punch">Compte les répétitions et contrôle la forme.</p>
         </header>
 
         <fieldset class="choices">
-          <legend>Choisis ta série</legend>
+          <legend>Choisis un exercice</legend>
           <label class="choice">
             <input type="radio" name="exercise" value="pushup" checked />
             <span class="choice-row"><i>01</i><b>Pompes</b><small>De profil, au sol</small></span>
@@ -28,21 +28,22 @@
           </label>
         </fieldset>
 
-        <p class="tip">Pose ton tel à 2 m, filmé de profil. Tout le corps dans le cadre, de la tête aux pieds.</p>
+        <p class="tip">Pose le téléphone de profil, à 2 m. Corps entier visible.</p>
 
-        <label class="toggle"><input type="checkbox" id="voice" checked /> Voix + vibrations</label>
+        <label class="toggle"><input type="checkbox" id="voice" checked /> Voix et vibrations</label>
 
-        <button id="start" class="btn primary" type="button"><span>C'est parti</span><span aria-hidden="true">&rarr;</span></button>
-        <p class="privacy">Zéro vidéo envoyée. Tout se passe dans ton navigateur.</p>
+        <button id="start" class="btn primary" type="button"><span>Démarrer</span><span aria-hidden="true">&rarr;</span></button>
+        <p class="privacy">La vidéo reste sur ton appareil.</p>
 
         <section id="history-box" hidden>
-          <h2>Tes dernières séries</h2>
+          <h2>Dernières séries</h2>
           <ul id="history" class="history"></ul>
         </section>
       </div>
     </main>
 
     <main id="session" class="screen" hidden>
+      <div class="stage">
       <video id="video" playsinline muted autoplay></video>
       <canvas id="overlay" aria-hidden="true"></canvas>
 
@@ -59,16 +60,6 @@
       </div>
       <div id="flash" class="flash" aria-hidden="true"></div>
 
-      <div class="hud bottom">
-        <div id="frame-guide" class="guide" role="status" hidden></div>
-        <div id="messages" class="messages" role="status" aria-live="polite"></div>
-        <div class="stats">
-          <div class="stat"><span id="reps" class="reps" aria-label="Répétitions">0</span><span class="label">reps</span></div>
-          <div class="stat"><span id="score" class="score">--</span><span class="label">forme</span></div>
-        </div>
-        <div id="hint" class="hint" aria-live="polite"></div>
-      </div>
-
       <div id="overlay-msg" class="overlay-msg" role="status" hidden>
         <div class="spinner" aria-hidden="true"></div>
         <p id="overlay-text"></p>
@@ -82,11 +73,22 @@
         <button id="retry" class="btn primary" type="button">Réessayer</button>
         <button id="error-back" class="btn ghost" type="button">Retour</button>
       </div>
+      </div>
+
+      <div class="hud bottom">
+        <div id="frame-guide" class="guide" role="status" hidden></div>
+        <div id="messages" class="messages" role="status" aria-live="polite"></div>
+        <div class="stats">
+          <div class="stat"><span id="reps" class="reps" aria-label="Répétitions">0</span><span class="label">reps</span></div>
+          <div class="stat"><span id="score" class="score">--</span><span class="label">forme</span></div>
+        </div>
+        <div id="hint" class="hint" aria-live="polite"></div>
+      </div>
     </main>
 
     <main id="summary" class="screen" hidden>
       <div class="home-inner">
-        <h1 class="wordmark sum-title"><span>BILAN</span></h1>
+        <h1 class="wordmark sum-title"><span>RÉSUMÉ</span></h1>
         <p id="sum-exo" class="muted"></p>
         <div class="sum-grid">
           <div><span id="sum-reps" class="big"></span><span class="label">reps</span></div>
@@ -94,7 +96,7 @@
           <div><span id="sum-time" class="big"></span><span class="label">durée</span></div>
         </div>
         <p id="sum-note" class="muted"></p>
-        <button id="again" class="btn primary" type="button">Encore une série</button>
+        <button id="again" class="btn primary" type="button">Nouvelle série</button>
         <button id="sum-home" class="btn ghost" type="button">Accueil</button>
       </div>
     </main>

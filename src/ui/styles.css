@@ -62,6 +62,7 @@ h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
 
 /* Session */
 #session { position: fixed; inset: 0; min-height: 0; background: #000; overflow: hidden; }
+.stage { position: absolute; inset: 0; }
 #video, #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
 #video { object-fit: cover; }
 #video.mirror { transform: scaleX(-1); }
@@ -103,7 +104,31 @@ h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
   .reps { font-size: 5rem; }
   .gauge { top: 4rem; bottom: 1rem; }
 }
-@media (min-width: 900px) { .home-inner { padding-top: 4rem; max-width: 640px; } .wordmark { font-size: 10rem; } }
+/* Desktop large : accueil en 2 colonnes, seance = scene + panneau lateral */
+@media (min-width: 900px) and (min-height: 501px) {
+  #home, #summary { display: grid; align-items: center; }
+  #home .home-inner { max-width: 1280px; width: 100%; padding: 3rem 4rem; display: grid; grid-template-columns: 1.15fr 1fr; column-gap: 5rem; row-gap: 1rem; align-content: center; min-height: 100dvh; }
+  #home .home-inner > * { grid-column: 2; }
+  #home .brand { grid-column: 1; grid-row: 1 / span 6; align-self: center; }
+  #home #history-box { grid-column: 1; grid-row: 7; }
+  .wordmark { font-size: clamp(8rem, 15vw, 15rem); }
+  #summary .home-inner { max-width: 960px; margin: 0 auto; padding: 3rem 2rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  #summary .home-inner > * { grid-column: 1 / -1; }
+  #summary .btn { grid-column: auto; }
+  .sum-grid .big { font-size: 5rem; }
+
+  #session { display: grid; grid-template-columns: 1fr 380px; }
+  .stage { position: relative; inset: auto; min-width: 0; min-height: 0; }
+  .hud.bottom { position: static; background: var(--surface); border-left: 4px solid var(--accent); justify-content: center; gap: 1.5rem; padding: 2rem calc(1.5rem + var(--safe-r)) 2rem 1.5rem; pointer-events: auto; overflow-y: auto; }
+  .hud.bottom .stats { order: 1; flex-direction: column; align-items: center; gap: 1.5rem; }
+  .hud.bottom .hint { order: 2; }
+  .hud.bottom .messages { order: 3; min-height: 0; }
+  .hud.bottom .guide { order: 0; }
+  .reps { font-size: clamp(7rem, 20vh, 12rem); }
+  .gauge { bottom: 1.5rem; }
+  .overlay-msg.error { padding: 2rem 4rem; }
+  .overlay-msg.error p { max-width: 40rem; font-size: 1.1rem; }
+}
 
 /* Jauge de profondeur : HAUT en haut, BAS en bas. progress 0..1 (1 = cible basse) */
 .gauge { position: absolute; z-index: 3; right: calc(.75rem + var(--safe-r)); top: calc(5rem + var(--safe-t)); bottom: 15rem; width: 56px; display: flex; flex-direction: column; align-items: center; gap: .4rem; pointer-events: none; }

@@ -7,10 +7,10 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const NAMES: Record<ExerciseId, string> = { pushup: 'Pompes', squat: 'Squats' }
 
 const ERRORS: Record<string, [string, string]> = {
-  'camera-denied': ['Accès à la caméra refusé', "Autorisez la caméra dans les réglages de votre navigateur (icône cadenas près de l'adresse), puis réessayez."],
-  'camera-unavailable': ['Caméra introuvable', "Aucune caméra utilisable (déjà utilisée par une autre application ?). Fermez-la puis réessayez."],
-  'model-load': ['Modèle non chargé', 'Vérifiez votre connexion internet (premier chargement) puis réessayez.'],
-  unsupported: ['Navigateur non compatible', "Utilisez une version récente de Chrome, Safari ou Firefox, en HTTPS."],
+  'camera-denied': ['Caméra bloquée', "Autorise la caméra dans les réglages du navigateur (cadenas près de l'adresse), puis réessaie."],
+  'camera-unavailable': ['Caméra introuvable', "Aucune caméra disponible. Ferme les autres applications qui l'utilisent, puis réessaie."],
+  'model-load': ['Modèle non chargé', 'Vérifie ta connexion (nécessaire au premier chargement), puis réessaie.'],
+  unsupported: ['Navigateur non compatible', 'Utilise une version récente de Chrome, Safari ou Firefox, en HTTPS.'],
 }
 
 /** progress >= TARGET : profondeur atteinte (jauge allumee). A valider avec vision. */
@@ -95,7 +95,7 @@ export function initApp() {
     if (sc !== shown.score) { $('score').textContent = sc; shown.score = sc }
     if (f.fps !== shown.fps) { $('fps').textContent = `${f.fps} fps`; shown.fps = f.fps }
 
-    const guide = f.framingOk ? '' : f.framingMessage ?? 'Placez votre corps entier dans le cadre'
+    const guide = f.framingOk ? '' : f.framingMessage ?? 'Place le corps entier dans le cadre'
     if (guide !== shown.guide) {
       shown.guide = guide
       $('frame-guide').hidden = !guide
@@ -145,7 +145,7 @@ export function initApp() {
     $('frame-guide').hidden = true
     $('gauge').hidden = true
     $('hint').textContent = ''
-    $('overlay-text').textContent = 'Active ta caméra, on charge le modèle…'
+    $('overlay-text').textContent = 'Chargement du modèle'
     $('overlay-msg').hidden = false
     video.classList.toggle('mirror', facing === 'user')
     scores = []; lastReps = 0
@@ -162,7 +162,7 @@ export function initApp() {
     if (cancelled()) return
     wake = (await navigator.wakeLock?.request('screen').catch(() => null)) ?? null
     $('overlay-msg').hidden = true
-    speak('Mets-toi de profil')
+    speak('Place-toi de profil')
     const cd = $('countdown')
     cd.hidden = false
     for (const n of [3, 2, 1]) {
@@ -178,7 +178,7 @@ export function initApp() {
     t0 = performance.now()
     live = true
     vibrate(100)
-    speak('Go')
+    speak('Début')
   }
 
   function stopEngine() {
@@ -207,7 +207,7 @@ export function initApp() {
     $('sum-reps').textContent = String(reps)
     $('sum-score').textContent = score == null ? '--' : String(score)
     $('sum-time').textContent = fmtTime(secs)
-    $('sum-note').textContent = score == null ? '' : score >= 80 ? 'Propre. Continue comme ça.' : 'Ralentis et soigne la forme.'
+    $('sum-note').textContent = score == null ? '' : score >= 80 ? 'Forme correcte.' : 'Forme à corriger. Ralentis le mouvement.'
     renderHistory()
     show('summary')
     $<HTMLButtonElement>('again').focus()

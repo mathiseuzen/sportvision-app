@@ -17,14 +17,15 @@ export const CONFIG = {
   pushup: { rep: { upAbove: 150, downBelow: 105, partialBelow: 130, minRepMs: 400 } as RepConfig, minBodyLine: 160 },
 }
 
-const CHAIN: Record<ExerciseId, Joint[]> = {
+// Articulations requises par exercice, sur le seul cote suivi (tete, mains en squat, autre cote : ignores).
+// Pompe : la cheville peut etre remplacee par le genou (bodyLine degrade, comptage non bloque).
+const REQUIRED: Record<ExerciseId, Joint[]> = {
   squat: ['shoulder', 'hip', 'knee', 'ankle'],
-  pushup: ['shoulder', 'elbow', 'wrist', 'hip', 'ankle'],
+  pushup: ['shoulder', 'elbow', 'wrist', 'hip'],
 }
-const FRAMING_MSG: Record<ExerciseId, string> = {
-  squat: 'Reculez, corps entier visible',
-  pushup: 'Reculez, placez-vous de profil, corps entier visible',
-}
+const JOINT_FR: Record<Joint, string> = { shoulder: 'Épaule', elbow: 'Coude', wrist: 'Poignet', hip: 'Hanche', knee: 'Genou', ankle: 'Cheville' }
+const NO_PERSON_MSG = 'Personne non détectée. Place-toi dans le cadre.'
+const missingMsg = (j: Joint) => `${JOINT_FR[j]} hors cadre, recule un peu`
 
 export interface Analysis {
   angles: Angles
@@ -40,19 +41,27 @@ export interface Analysis {
 
 const warn = (id: string, message: string): Feedback => ({ id, severity: 'warn', message })
 
+// Marge large : un point legerement hors cadre reste exploitable tant que la visibilite estimee est correcte.
 const visible = (l: Landmark) =>
-  l.visibility >= CONFIG.minVisibility && l.x >= -0.05 && l.x <= 1.05 && l.y >= -0.05 && l.y <= 1.05
+  l.visibility >= CONFIG.minVisibility && l.x >= -0.15 && l.x <= 1.15 && l.y >= -0.15 && l.y <= 1.15
 
-/** Cote (0 gauche / 1 droite) dont toute la chaine est visible, le plus visible d'abord ; -1 sinon. */
-export function pickSide(lms: Landmark[], joints: Joint[], prefer = -1): number {
-  // cote precedent conserve tant qu'il reste exploitable : evite que l'angle saute en changeant de cote
-  if (prefer >= 0 && joints.every((j) => visible(lms[IDX[j][prefer]]))) return prefer
-  let best = -1, bestScore = -1
+/** Pompe : cheville, sinon genou. Squat : []. */
+const legEnd = (ex: ExerciseId, lms: Landmark[], s: number): Joint[] =>
+  ex === 'squat' ? [] : visible(lms[IDX.ankle[s]]) || !visible(lms[IDX.knee[s]]) ? ['ankle'] : ['knee']
+
+/** Articulations requises manquantes pour un cote. */
+export function missingJoints(ex: ExerciseId, lms: Landmark[], s: number): Joint[] {
+  return [...REQUIRED[ex], ...legEnd(ex, lms, s)].filter((j) => !visible(lms[IDX[j][s]]))
+}
+
+/** Cote (0 gauche / 1 droite) dont les articulations requises sont visibles, le plus visible d'abord ; sinon -1 et le cote le moins incomplet. */
+export function pickSide(ex: ExerciseId, lms: Landmark[], prefer = -1): { side: number; missing: Joint[] } {
+  if (prefer >= 0 && !missingJoints(ex, lms, prefer).length) return { side: prefer, missing: [] } // evite les sauts d'angle
+  let best = { side: -1, missing: [] as Joint[] }, bestKey = [99, -1]
   for (const s of [0, 1]) {
-    const pts = joints.map((j) => lms[IDX[j][s]])
-    if (!pts.every(visible)) continue
-    const score = pts.reduce((a, p) => a + p.visibility, 0)
-    if (score > bestScore) { best = s; bestScore = score }
+    const missing = missingJoints(ex, lms, s)
+    const vis = [...REQUIRED[ex], ...legEnd(ex, lms, s)].reduce((a, j) => a + lms[IDX[j][s]].visibility, 0)
+    if (missing.length < bestKey[0] || (missing.length === bestKey[0] && vis > bestKey[1])) { best = { side: missing.length ? -1 : s, missing }; bestKey = [missing.length, vis] }
   }
   return best
 }
@@ -89,17 +98,19 @@ export function createTracker(initial: ExerciseId) {
     update(raw: Landmark[], aspect = 1, t = frames * 33): Analysis {
       frames++
       const base = { reps: counter.reps, phase: counter.phase as Phase, formScore, progress, hint: null }
-      const picked = raw.length ? pickSide(raw, CHAIN[exercise], side) : -1
+      const { side: picked, missing } = raw.length ? pickSide(exercise, raw, side) : { side: -1, missing: [] }
       if (picked < 0) {
+        const msg = missing.length ? missingMsg(missing[0]) : NO_PERSON_MSG
         // perte breve : on garde la derniere analyse (reps/angles) au lieu de geler l'ecran
         if (last && ++lost <= CONFIG.lostTolerance) return last
-        return { ...base, angles: {}, feedback: [warn('framing', FRAMING_MSG[exercise])], framingOk: false, framingMessage: FRAMING_MSG[exercise] }
+        return { ...base, angles: {}, feedback: [warn('framing', msg)], framingOk: false, framingMessage: msg }
       }
       lost = 0
       side = picked
       const lms = smoother.apply(raw)
       const p = (j: Joint) => { const l = lms[IDX[j][side]]; return { x: l.x * aspect, y: l.y } }
-      const [sh, el, wr, hi, kn, an] = (['shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle'] as Joint[]).map(p)
+      const [sh, el, wr, hi, kn, an0] = (['shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle'] as Joint[]).map(p)
+      const an = exercise === 'pushup' && legEnd(exercise, lms, side)[0] === 'knee' ? kn : an0 // cheville hors cadre : bodyLine degrade via le genou
       const angles: Angles = {}
       const feedback: Feedback[] = []
       let primary: number
@@ -110,13 +121,13 @@ export function createTracker(initial: ExerciseId) {
         angles.torsoLean = (Math.atan2(Math.abs(sh.x - hi.x), Math.abs(hi.y - sh.y)) * 180) / Math.PI
         primary = angles.knee
         if (primary < CONFIG.squat.rep.upAbove) {
-          if (angles.torsoLean > CONFIG.squat.maxTorsoLean) feedback.push(warn('back', 'Gardez le dos droit'))
+          if (angles.torsoLean > CONFIG.squat.maxTorsoLean) feedback.push(warn('back', 'Garde le dos droit'))
           // Valgus : lisible seulement de face (les 2 genoux et chevilles visibles et separes).
           const [kL, kR, aL, aR] = [25, 26, 27, 28].map((i) => lms[i])
           if ([kL, kR, aL, aR].every(visible)) {
             const ankleW = Math.abs(aL.x - aR.x) * aspect
             const kneeW = Math.abs(kL.x - kR.x) * aspect
-            if (ankleW > 0.1 && kneeW < ankleW * CONFIG.squat.kneeCaveRatio) feedback.push(warn('knees', 'Genoux vers l\'exterieur'))
+            if (ankleW > 0.1 && kneeW < ankleW * CONFIG.squat.kneeCaveRatio) feedback.push(warn('knees', "Pousse les genoux vers l'extérieur"))
           }
         }
       } else {
@@ -127,7 +138,7 @@ export function createTracker(initial: ExerciseId) {
           // Position de la hanche par rapport a la droite epaule-cheville (y image vers le bas).
           const t = (hi.x - sh.x) / (an.x - sh.x || 1)
           const lineY = sh.y + t * (an.y - sh.y)
-          feedback.push(hi.y > lineY ? warn('hips-low', 'Remontez les hanches') : warn('hips-high', 'Baissez les hanches'))
+          feedback.push(hi.y > lineY ? warn('hips-low', 'Remonte les hanches') : warn('hips-high', 'Baisse les hanches'))
         }
       }
 
@@ -148,9 +159,9 @@ export function createTracker(initial: ExerciseId) {
         issues = new Map()
       }
       if (ev?.type !== 'partial' && counter.moving) depthHint = false // nouvelle descente
-      if (depthHint) feedback.push(warn('depth', 'Descendez plus bas'))
+      if (depthHint) feedback.push(warn('depth', 'Descends plus bas'))
       let hint: string | null
-      if (counter.phase === 'down') hint = rising && primary > cfg.downBelow + 10 ? 'Remonte complètement' : 'Parfait, remonte'
+      if (counter.phase === 'down') hint = rising && primary > cfg.downBelow + 10 ? 'Remonte complètement' : 'Remonte'
       else if (depthHint) hint = 'Descends plus bas'
       else if (counter.moving) hint = rising && primary > counter.minAngle + 8 ? 'Descends plus bas' : 'Descends encore'
       else hint = 'Descends'

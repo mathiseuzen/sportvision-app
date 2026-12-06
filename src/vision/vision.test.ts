@@ -50,8 +50,31 @@ eq(out.reps, 1, 'tracker squat: 1 rep via landmarks')
 eq(out.formScore, 100, 'tracker squat: score 100 (dos droit)')
 const bad = createTracker('squat').update(squatPose(175, 0.2))
 eq(bad.framingOk, false, 'visibilite faible: framingOk=false')
-eq(bad.feedback[0].message, 'Reculez, corps entier visible', 'message de cadrage')
+eq(bad.feedback[0].message, 'Épaule hors cadre, recule un peu', 'message de cadrage precis')
 eq(createTracker('pushup').update([]).framingOk, false, 'aucune personne: framingOk=false')
+
+// cadrage reduit : tete/mains/autre cote ignores, point legerement hors cadre tolere, cheville absente nommee
+const sq = squatPose(175)
+for (const i of [0, 15, 16, 12, 24, 26, 28]) sq[i] = { ...sq[i], visibility: 0 } // tete, mains, cote droit
+eq(createTracker('squat').update(sq).framingOk, true, 'squat: seuls epaule/hanche/genou/cheville du cote suivi requis')
+const edge = squatPose(175); edge[27] = { ...edge[27], y: 1.1 }
+eq(createTracker('squat').update(edge).framingOk, true, 'cheville legerement hors cadre tolérée')
+const noAnkle = squatPose(175); noAnkle[27] = { ...noAnkle[27], visibility: 0 }; noAnkle[28] = { ...noAnkle[28], visibility: 0 }
+eq(createTracker('squat').update(noAnkle).feedback[0].message, 'Cheville hors cadre, recule un peu', 'message cheville')
+// pompe : cheville absente -> genou, comptage non bloque
+const pushPose = (elbowDeg: number, ankle = true): Landmark[] => {
+  const a = (elbowDeg * Math.PI) / 180
+  const sh: [number, number] = [0.3, 0.5], el: [number, number] = [0.3, 0.7]
+  const wr: [number, number] = [0.3 + 0.2 * Math.sin(a), 0.7 - 0.2 * Math.cos(a)]
+  const hip: [number, number] = [0.5, 0.5], kn: [number, number] = [0.7, 0.5], an: [number, number] = [0.9, 0.5]
+  const p = pose({ 11: sh, 13: el, 15: wr, 23: hip, 25: kn, 27: an })
+  if (!ankle) p[27] = { ...p[27], visibility: 0 }
+  return p
+}
+const pu = createTracker('pushup').update(pushPose(170, false))
+eq(pu.framingOk && pu.angles.bodyLine !== undefined, true, 'pompe: genou remplace cheville (bodyLine degrade)')
+const puBad = pushPose(170, false); puBad[25] = { ...puBad[25], visibility: 0 }
+eq(createTracker('pushup').update(puBad).feedback[0].message, 'Cheville hors cadre, recule un peu', 'pompe: ni cheville ni genou')
 
 // --- progress, hint, bruit, perte de visibilite
 const ang = (seq: number[], per = 4) => seq.flatMap((k) => Array(per).fill(k) as number[])
@@ -61,7 +84,7 @@ for (const k of ang([175, 160, 145, 130, 115, 100, 90])) { const o = t2.update(s
 eq(prog.every((p, i) => i === 0 || p >= prog[i - 1] - 1e-9), true, 'progress monotone a la descente')
 eq(prog[0] < 0.05 && prog[prog.length - 1] > 0.95, true, 'progress 0 en haut, ~1 en bas')
 eq(hints.has('Descends encore'), true, 'hint descente')
-eq(t2.update(squatPose(90)).hint, 'Parfait, remonte', 'hint au fond')
+eq(t2.update(squatPose(90)).hint, 'Remonte', 'hint au fond')
 for (let i = 0; i < 4; i++) t2.update(squatPose(130))
 eq(t2.update(squatPose(130)).hint, 'Remonte complètement', 'hint a la remontee')
 
