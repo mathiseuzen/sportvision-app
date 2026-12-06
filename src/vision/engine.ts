@@ -55,7 +55,7 @@ export function createVisionEngine(opts: VisionEngineOptions): VisionEngine {
     if (lastTs) fps = fps ? fps * 0.9 + (1000 / (now - lastTs)) * 0.1 : 1000 / (now - lastTs)
     lastTs = now
     const landmarks: Landmark[] = (res.landmarks[0] ?? []).map((l) => ({ x: l.x, y: l.y, z: l.z, visibility: l.visibility ?? 0 }))
-    const a = tracker.update(landmarks, video.videoWidth / (video.videoHeight || 1))
+    const a = tracker.update(landmarks, video.videoWidth / (video.videoHeight || 1), now)
     const frame = { landmarks, ...a, fps: Math.round(fps), timestamp: now }
     frameCbs.forEach((cb) => cb(frame))
   }

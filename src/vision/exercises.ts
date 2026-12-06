@@ -1,4 +1,4 @@
-import { angle, createRepCounter, createSmoother, type RepConfig } from './geometry.ts'
+import { angle, createAngleSmoother, createRepCounter, createSmoother, type RepConfig } from './geometry.ts'
 import type { Angles, ExerciseId, Feedback, Landmark, Phase } from './types'
 
 // Indices MediaPipe Pose : [gauche, droite]
@@ -10,9 +10,11 @@ type Joint = keyof typeof IDX
 
 /** Seuils de depart a calibrer sur de vraies videos. */
 export const CONFIG = {
-  minVisibility: 0.5,
-  squat: { rep: { upAbove: 160, downBelow: 100, partialBelow: 140 } as RepConfig, maxTorsoLean: 65, kneeCaveRatio: 0.75 },
-  pushup: { rep: { upAbove: 155, downBelow: 100, partialBelow: 135 } as RepConfig, minBodyLine: 160 },
+  minVisibility: 0.4,
+  /** frames consecutives sans cadrage valide tolerees avant de signaler (reps/angles conserves) */
+  lostTolerance: 8,
+  squat: { rep: { upAbove: 155, downBelow: 110, partialBelow: 135, minRepMs: 400 } as RepConfig, maxTorsoLean: 65, kneeCaveRatio: 0.75 },
+  pushup: { rep: { upAbove: 150, downBelow: 105, partialBelow: 130, minRepMs: 400 } as RepConfig, minBodyLine: 160 },
 }
 
 const CHAIN: Record<ExerciseId, Joint[]> = {
@@ -30,6 +32,8 @@ export interface Analysis {
   phase: Phase
   feedback: Feedback[]
   formScore: number | null
+  progress: number
+  hint: string | null
   framingOk: boolean
   framingMessage?: string
 }
@@ -37,10 +41,12 @@ export interface Analysis {
 const warn = (id: string, message: string): Feedback => ({ id, severity: 'warn', message })
 
 const visible = (l: Landmark) =>
-  l.visibility >= CONFIG.minVisibility && l.x >= 0 && l.x <= 1 && l.y >= 0 && l.y <= 1
+  l.visibility >= CONFIG.minVisibility && l.x >= -0.05 && l.x <= 1.05 && l.y >= -0.05 && l.y <= 1.05
 
 /** Cote (0 gauche / 1 droite) dont toute la chaine est visible, le plus visible d'abord ; -1 sinon. */
-export function pickSide(lms: Landmark[], joints: Joint[]): number {
+export function pickSide(lms: Landmark[], joints: Joint[], prefer = -1): number {
+  // cote precedent conserve tant qu'il reste exploitable : evite que l'angle saute en changeant de cote
+  if (prefer >= 0 && joints.every((j) => visible(lms[IDX[j][prefer]]))) return prefer
   let best = -1, bestScore = -1
   for (const s of [0, 1]) {
     const pts = joints.map((j) => lms[IDX[j][s]])
@@ -54,7 +60,14 @@ export function pickSide(lms: Landmark[], joints: Joint[]): number {
 export function createTracker(initial: ExerciseId) {
   let exercise = initial
   let counter = createRepCounter(CONFIG[exercise].rep)
-  const smoother = createSmoother(0.5)
+  const smoother = createSmoother(0.6)
+  const angleSmoother = createAngleSmoother()
+  let side = -1
+  let lost = 0
+  let last: Analysis | null = null
+  let progress = 0
+  let prevAngle: number | null = null
+  let frames = 0
   let issues = new Map<string, Feedback>()
   let formScore: number | null = null
   let depthHint = false
@@ -65,18 +78,25 @@ export function createTracker(initial: ExerciseId) {
     issues = new Map()
     formScore = null
     depthHint = false
+    angleSmoother.reset()
+    side = -1; lost = 0; last = null; progress = 0; prevAngle = null
   }
 
   return {
     setExercise(e: ExerciseId) { exercise = e; reset() },
     reset,
     /** @param aspect largeur/hauteur de la video : les coords sont normalisees, il faut les remettre a l'echelle pour des angles justes. */
-    update(raw: Landmark[], aspect = 1): Analysis {
-      const base = { reps: counter.reps, phase: counter.phase as Phase, formScore }
-      const side = raw.length ? pickSide(raw, CHAIN[exercise]) : -1
-      if (side < 0) {
+    update(raw: Landmark[], aspect = 1, t = frames * 33): Analysis {
+      frames++
+      const base = { reps: counter.reps, phase: counter.phase as Phase, formScore, progress, hint: null }
+      const picked = raw.length ? pickSide(raw, CHAIN[exercise], side) : -1
+      if (picked < 0) {
+        // perte breve : on garde la derniere analyse (reps/angles) au lieu de geler l'ecran
+        if (last && ++lost <= CONFIG.lostTolerance) return last
         return { ...base, angles: {}, feedback: [warn('framing', FRAMING_MSG[exercise])], framingOk: false, framingMessage: FRAMING_MSG[exercise] }
       }
+      lost = 0
+      side = picked
       const lms = smoother.apply(raw)
       const p = (j: Joint) => { const l = lms[IDX[j][side]]; return { x: l.x * aspect, y: l.y } }
       const [sh, el, wr, hi, kn, an] = (['shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle'] as Joint[]).map(p)
@@ -112,7 +132,14 @@ export function createTracker(initial: ExerciseId) {
       }
 
       for (const f of feedback) issues.set(f.id, f)
-      const ev = counter.update(primary)
+      primary = angleSmoother.apply(primary)
+      if (angles.knee !== undefined) angles.knee = primary
+      else angles.elbow = primary
+      const cfg = CONFIG[exercise].rep
+      progress = Math.max(0, Math.min(1, (cfg.upAbove - primary) / (cfg.upAbove - cfg.downBelow)))
+      const rising = prevAngle !== null && primary > prevAngle + 0.5
+      const ev = counter.update(primary, t)
+      prevAngle = primary
       if (ev?.type === 'rep') {
         formScore = Math.max(0, 100 - 25 * issues.size)
         issues = new Map()
@@ -122,10 +149,16 @@ export function createTracker(initial: ExerciseId) {
       }
       if (ev?.type !== 'partial' && counter.moving) depthHint = false // nouvelle descente
       if (depthHint) feedback.push(warn('depth', 'Descendez plus bas'))
-      return {
-        angles, reps: counter.reps, phase: counter.phase, formScore, framingOk: true,
+      let hint: string | null
+      if (counter.phase === 'down') hint = rising && primary > cfg.downBelow + 10 ? 'Remonte complètement' : 'Parfait, remonte'
+      else if (depthHint) hint = 'Descends plus bas'
+      else if (counter.moving) hint = rising && primary > counter.minAngle + 8 ? 'Descends plus bas' : 'Descends encore'
+      else hint = 'Descends'
+      last = {
+        angles, reps: counter.reps, phase: counter.phase, formScore, progress, hint, framingOk: true,
         feedback,
       }
+      return last
     },
   }
 }

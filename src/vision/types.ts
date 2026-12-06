@@ -44,6 +44,10 @@ export interface VisionFrame {
   framingOk: boolean
   /** Ex: "Reculez, corps entier visible" quand framingOk est faux */
   framingMessage?: string
+  /** 0 = position haute, 1 = profondeur cible atteinte (angle principal, lisse) */
+  progress: number
+  /** Consigne courte FR selon la phase (ex. "Descends encore"), null si rien a dire */
+  hint: string | null
   fps: number
   /** performance.now() ms */
   timestamp: number

@@ -37,6 +37,19 @@ export function createSmoother(alpha = 0.5) {
   }
 }
 
+/** EMA adaptatif (type one-euro simplifie) : lisse fort au repos, suit vite quand ca bouge. */
+export function createAngleSmoother(minAlpha = 0.25, maxAlpha = 0.85, speedRef = 30) {
+  let v: number | null = null
+  return {
+    apply(x: number): number {
+      if (v === null) v = x
+      else v += Math.min(maxAlpha, minAlpha + (Math.abs(x - v) / speedRef) * (maxAlpha - minAlpha)) * (x - v)
+      return v
+    },
+    reset() { v = null },
+  }
+}
+
 export interface RepConfig {
   /** angle au-dessus duquel on est "haut" (extension) */
   upAbove: number
@@ -44,6 +57,8 @@ export interface RepConfig {
   downBelow: number
   /** si on descend sous cet angle sans atteindre downBelow puis qu'on remonte : rep partielle */
   partialBelow: number
+  /** anti-rebond : une rep terminee moins de minRepMs apres la precedente n'est pas comptee */
+  minRepMs?: number
 }
 
 export interface RepEvent {
@@ -57,8 +72,9 @@ export function createRepCounter(cfg: RepConfig) {
   let phase: 'up' | 'down' = 'up'
   let reps = 0
   let min = Infinity
+  let lastRepT = -Infinity
   return {
-    update(a: number): RepEvent | null {
+    update(a: number, t = 0): RepEvent | null {
       if (a < cfg.upAbove) min = Math.min(min, a)
       if (phase === 'up') {
         if (a < cfg.downBelow) phase = 'down'
@@ -69,9 +85,11 @@ export function createRepCounter(cfg: RepConfig) {
         }
       } else if (a >= cfg.upAbove) {
         phase = 'up'
-        reps++
         const m = min
         min = Infinity
+        if (t - lastRepT < (cfg.minRepMs ?? 0)) return null // rebond
+        lastRepT = t
+        reps++
         return { type: 'rep', minAngle: m }
       }
       return null
@@ -82,6 +100,9 @@ export function createRepCounter(cfg: RepConfig) {
     get reps() {
       return reps
     },
+    get minAngle() {
+      return min
+    },
     get moving() {
       return min !== Infinity
     },
@@ -89,6 +110,7 @@ export function createRepCounter(cfg: RepConfig) {
       phase = 'up'
       reps = 0
       min = Infinity
+      lastRepT = -Infinity
     },
   }
 }

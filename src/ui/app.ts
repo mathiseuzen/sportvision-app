@@ -13,6 +13,8 @@ const ERRORS: Record<string, [string, string]> = {
   unsupported: ['Navigateur non compatible', "Utilisez une version récente de Chrome, Safari ou Firefox, en HTTPS."],
 }
 
+/** progress >= TARGET : profondeur atteinte (jauge allumee). A valider avec vision. */
+const TARGET = 0.92
 const screens = ['home', 'session', 'summary'].map((id) => $(id))
 const show = (id: string) => screens.forEach((s) => (s.hidden = s.id !== id))
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
@@ -33,8 +35,14 @@ export function initApp() {
   let lastSpoken = { id: '', at: 0 }
   let wake: WakeLockSentinel | null = null
   // dernier etat affiche : evite les ecritures DOM inutiles dans la boucle
-  const shown = { reps: -1, score: '', msgs: '', guide: '', fps: -1 }
+  const shown = { hit: false, hint: '', reps: -1, score: '', msgs: '', guide: '', fps: -1 }
 
+  const gauge = $('gauge'), gaugeFill = $('g-fill'), flash = $('flash'), repsEl = $('reps')
+  gauge.style.setProperty('--target', String(TARGET))
+  function flashRep() {
+    for (const el of [flash, repsEl]) { el.classList.remove('go', 'bump'); void el.offsetWidth }
+    flash.classList.add('go'); repsEl.classList.add('bump')
+  }
   const speak = (text: string) => {
     if (!voiceOn() || !('speechSynthesis' in window)) return
     speechSynthesis.cancel()
@@ -62,13 +70,24 @@ export function initApp() {
   function onFrame(f: VisionFrame) {
     overlay.draw(f, facing === 'user', f.feedback.some((x) => x.severity !== 'info'))
     if (!live) return
+    // progress absent/NaN -> pas de jauge
+    const p = typeof f.progress === 'number' && f.framingOk ? Math.min(1, Math.max(0, f.progress)) : null
+    $('gauge').hidden = p === null
+    if (p !== null) {
+      gaugeFill.style.transform = `scaleY(${p})`
+      const hit = p >= TARGET
+      if (hit !== shown.hit) { shown.hit = hit; gauge.classList.toggle('hit', hit) }
+    }
+    const hint = f.hint ?? ''
+    if (hint !== shown.hint) { shown.hint = hint; $('hint').textContent = hint }
     if (f.reps !== shown.reps) {
       $('reps').textContent = String(f.reps)
       shown.reps = f.reps
       if (f.reps > lastReps) {
+        flashRep()
         if (f.formScore != null) scores.push(f.formScore)
         speak(String(f.reps))
-        vibrate(40)
+        vibrate(60)
       }
       lastReps = f.reps
     }
@@ -119,12 +138,14 @@ export function initApp() {
     show('session')
     $('error').hidden = true
     live = false
-    Object.assign(shown, { reps: -1, score: '', msgs: '', guide: '', fps: -1 })
+    Object.assign(shown, { hit: false, hint: '', reps: -1, score: '', msgs: '', guide: '', fps: -1 })
     $('reps').textContent = '0'
     $('score').textContent = '--'
     $('messages').replaceChildren()
     $('frame-guide').hidden = true
-    $('overlay-text').textContent = 'Autorisation caméra et chargement du modèle…'
+    $('gauge').hidden = true
+    $('hint').textContent = ''
+    $('overlay-text').textContent = 'Active ta caméra, on charge le modèle…'
     $('overlay-msg').hidden = false
     video.classList.toggle('mirror', facing === 'user')
     scores = []; lastReps = 0
@@ -141,7 +162,7 @@ export function initApp() {
     if (cancelled()) return
     wake = (await navigator.wakeLock?.request('screen').catch(() => null)) ?? null
     $('overlay-msg').hidden = true
-    speak('Placez-vous de profil')
+    speak('Mets-toi de profil')
     const cd = $('countdown')
     cd.hidden = false
     for (const n of [3, 2, 1]) {
@@ -186,7 +207,7 @@ export function initApp() {
     $('sum-reps').textContent = String(reps)
     $('sum-score').textContent = score == null ? '--' : String(score)
     $('sum-time').textContent = fmtTime(secs)
-    $('sum-note').textContent = score == null ? '' : score >= 80 ? 'Belle exécution, continuez ainsi.' : 'Ralentissez et soignez la forme pour progresser.'
+    $('sum-note').textContent = score == null ? '' : score >= 80 ? 'Propre. Continue comme ça.' : 'Ralentis et soigne la forme.'
     renderHistory()
     show('summary')
     $<HTMLButtonElement>('again').focus()

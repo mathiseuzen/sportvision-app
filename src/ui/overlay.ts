@@ -33,7 +33,7 @@ export function createOverlay(canvas: HTMLCanvasElement, video: HTMLVideoElement
     const py = (i: number) => L[i].y * vh * scale + oy
     const ok = (i: number) => L[i] && L[i].visibility >= MIN_VIS
     ctx.lineCap = 'round'
-    ctx.strokeStyle = bad ? '#ff5a4d' : '#2ee6a6'
+    ctx.strokeStyle = bad ? '#ff5a2c' : '#d4ff1a'
     ctx.fillStyle = '#fff'
     ctx.lineWidth = 5
     ctx.beginPath()
